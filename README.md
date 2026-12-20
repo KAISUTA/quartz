@@ -40,6 +40,28 @@ Players are test bots, no plugins.
 
 </details>
 
+## What got cheaper
+
+These are cheaper even on a single core.
+
+- Villagers looking for job sites, mobs searching for blocks
+- Finding nearby entities and players
+- Collisions of shulkers and similar, checking the surroundings while moving
+- Sending entity updates to players
+- Looking up loaded chunks, reusing the chunk data sent to players
+- Natural mob spawning
+
+Measured on a development build, with the optimizations alone and with several cores (time of one tick, ms).
+
+| Scene | Canvas | Optimizations only | Several cores too |
+|---|---|---|---|
+| 1500 villagers | 45.2 | 19.6 | 3.7 |
+| 1500 shulkers packed together | 16.0 | 7.9 | 5.3 |
+| 4000 mobs spread out | 23.4 | 18.8 | 4.8 |
+| 900 mobs packed together | 5.8 | 4.9 | 4.3 |
+
+This release keeps light regions on one core, so the figures with several cores differ somewhat.
+
 ## Running
 
 1. Install Java 25 and put the jar from [Releases](../../releases) into a new folder.
