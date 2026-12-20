@@ -5902,6 +5902,18 @@ index ff831db0cb16f130ad702677f6805051debeb0a8..6e14d4df636b92bfe1526c0a68f5dd7a
          int horizontalSearch = this.searchRange;
          int verticalSearch = this.verticalSearchRange;
          BlockPos mobPos = this.mob.blockPosition();
+diff --git a/net/minecraft/world/entity/ai/goal/PathfindToRaidGoal.java b/net/minecraft/world/entity/ai/goal/PathfindToRaidGoal.java
+index 24c35e2ed75307e31fffcafa874aa8ebc1b47eb9..bb17674670839c0cb0ac842ac268b5bff826465d 100644
+--- a/net/minecraft/world/entity/ai/goal/PathfindToRaidGoal.java
++++ b/net/minecraft/world/entity/ai/goal/PathfindToRaidGoal.java
+@@ -57,6 +57,7 @@ public class PathfindToRaidGoal<T extends Raider> extends Goal {
+     private void recruitNearby(final Raid raid) {
+         if (raid.isActive()) {
+             ServerLevel level = getServerLevel(this.mob.level());
++            ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("raid"); // Quartz - parallel
+             Set<Raider> raidersToAdd = Sets.newHashSet();
+             List<Raider> raidersNearby = level.getEntitiesOfClass(
+                 Raider.class, this.mob.getBoundingBox().inflate(16.0), mob -> !mob.hasActiveRaid() && Raids.canJoinRaid(mob)
 diff --git a/net/minecraft/world/entity/ai/goal/WrappedGoal.java b/net/minecraft/world/entity/ai/goal/WrappedGoal.java
 index 0203405b8abefa82cf9cafd9bc0ab2a3ee866240..d87263a78b4bf7b17d374247591661bae7784418 100644
 --- a/net/minecraft/world/entity/ai/goal/WrappedGoal.java
@@ -6240,6 +6252,81 @@ index 7c09f4d2e19251c38b95d177da6393c000c3c5a2..b61e808ec51516de7dfda9b7881a90e6
          }
  
          Vec3 movement = this.getDeltaMovement();
+diff --git a/net/minecraft/world/entity/raid/Raid.java b/net/minecraft/world/entity/raid/Raid.java
+index d1265dff32548ba10421eca6f044691f489d48bf..181f00b42754d9a2c92e5cfad3ce51e227323393 100644
+--- a/net/minecraft/world/entity/raid/Raid.java
++++ b/net/minecraft/world/entity/raid/Raid.java
+@@ -615,6 +615,7 @@ public class Raid {
+     }
+ 
+     public void joinRaid(final ServerLevel level, final int groupNumber, final Raider raider, final @Nullable BlockPos pos, final boolean exists) {
++        ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("raid"); // Quartz - parallel
+         boolean added = this.addWaveMob(level, groupNumber, raider);
+         if (added) {
+             raider.setCurrentRaid(this);
+@@ -632,6 +633,7 @@ public class Raid {
+     }
+ 
+     public void updateBossbar() {
++        ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("raid"); // Quartz - parallel
+         this.raidEvent.setProgress(Mth.clamp(this.getHealthOfLivingRaiders() / this.totalHealth, 0.0F, 1.0F));
+     }
+ 
+@@ -656,6 +658,7 @@ public class Raid {
+     }
+ 
+     public void removeFromRaid(final ServerLevel level, final Raider raider, final boolean removeFromTotalHealth) {
++        ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("raid"); // Quartz - parallel
+         Set<Raider> raiders = this.groupRaiderMap.get(raider.getWave());
+         if (raiders != null) {
+             boolean couldRemove = raiders.remove(raider);
+@@ -746,6 +749,7 @@ public class Raid {
+     }
+ 
+     public boolean addWaveMob(final ServerLevel level, final int wave, final Raider raider, final boolean updateHealth) {
++        ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("raid"); // Quartz - parallel
+         this.groupRaiderMap.computeIfAbsent(wave, v -> Sets.newHashSet());
+         Set<Raider> raiders = this.groupRaiderMap.get(wave);
+         Raider existingCopy = null;
+@@ -773,12 +777,14 @@ public class Raid {
+     }
+ 
+     public void setLeader(final int wave, final Raider raider) {
++        ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("raid"); // Quartz - parallel
+         this.groupToLeaderMap.put(wave, raider);
+         raider.setItemSlot(EquipmentSlot.HEAD, getOminousBannerInstance(raider.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN)));
+         raider.setDropChance(EquipmentSlot.HEAD, 2.0F);
+     }
+ 
+     public void removeLeader(final int wave) {
++        ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("raid"); // Quartz - parallel
+         this.groupToLeaderMap.remove(wave);
+     }
+ 
+@@ -856,6 +862,7 @@ public class Raid {
+     }
+ 
+     public void addHeroOfTheVillage(final Entity killer) {
++        ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("raid"); // Quartz - parallel
+         this.heroesOfTheVillage.add(killer.getUUID());
+     }
+ 
+diff --git a/net/minecraft/world/entity/raid/Raider.java b/net/minecraft/world/entity/raid/Raider.java
+index 7e969cd81d2ac788515f4d9ad7584ade4c684a42..759211023ee79bb674ea5417561a4fa8943277e9 100644
+--- a/net/minecraft/world/entity/raid/Raider.java
++++ b/net/minecraft/world/entity/raid/Raider.java
+@@ -92,7 +92,10 @@ public abstract class Raider extends PatrollingMonster {
+                 if (currentRaid == null) {
+                     if (this.level().getRedstoneGameTime() % 20L == 0L) { // Folia - region threading
+                         Raid nearbyRaid = level.getRaidAt(this.blockPosition());
+-                        if (nearbyRaid != null && Raids.canJoinRaid(this)) {
++                        if (nearbyRaid != null) {
++                            ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("raid"); // Quartz - parallel
++                        }
++                        if (nearbyRaid != null && this.getCurrentRaid() == null && Raids.canJoinRaid(this)) {
+                             nearbyRaid.joinRaid(level, nearbyRaid.getGroupsSpawned(), this, null, true);
+                         }
+                     }
 diff --git a/net/minecraft/world/level/EntityGetter.java b/net/minecraft/world/level/EntityGetter.java
 index c10b999fb05d5c0d257f4e5f787e2f8a9af1731c..fc3ba26678ca85940b080cb55004a74f52358f7e 100644
 --- a/net/minecraft/world/level/EntityGetter.java
