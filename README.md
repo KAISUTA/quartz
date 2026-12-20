@@ -1,124 +1,124 @@
-![title](./canvas_title.png)
+# Quartz
 
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)  
-[![GitHub stars](https://img.shields.io/github/stars/CraftCanvasMC/Canvas)](https://github.com/CraftCanvasMC/Canvas)  
-[![GitHub forks](https://img.shields.io/github/forks/CraftCanvasMC/Canvas)](https://github.com/CraftCanvasMC/Canvas)  
+**English** | [日本語](README.ja.md)
 
-CanvasMC is a fork of Folia introducing numerous fixes to region threading to improve stability, whilst also adding
-various performance enhancements to the dedicated server
+Quartz is an unofficial fork of [Canvas](https://github.com/CraftCanvasMC/Canvas) (itself based on
+[Folia](https://github.com/PaperMC/Folia) and [Paper](https://github.com/PaperMC/Paper)) for Minecraft Java Edition 26.2.
+It makes lookups that run many times per tick cheaper, and it can tick the entities of **one crowded region** on several
+threads.
 
----
-[![bStats Graph Data](https://bstats.org/signatures/server-implementation/Canvas.svg)](https://bstats.org/plugin/server-implementation/Canvas)
----
+> **Used in production** on the Japanese server K-Craft (an earlier build; this release has changes that have not run
+> there yet). **There are probably still bugs.** Back up your world and try a copy first. Report problems
+> [here](../../issues), not to Canvas, Folia or Paper.
 
-## Why Canvas?
+## Why
 
-- ### Improved server stability
-  - SpottedLeaf authored Folia, and his code is no doubt absolutely incredible, however there are still a lot of
-    unresolved bugs and issues still in Folia. Canvas comes packaged with over **80** fixes to region threading to try
-    and fix these issues, and has plans to upstream its patches to Folia. At the time of writing, some of these patches
-    are already in the process of being upstreamed in open PRs.
-- ### Numerous optimizations
-  - Canvas is not only focused on trying to complete and stabilize region threading. Canvas also comes with numerous
-    performance enhancements to help ensure your server not only is stable, but also smooth and fast at high player
-    counts
-- ### Extensive configuration
-  - Canvas has a wide array of customization and performance options you can tweak to your liking. The default
-    configurations provided by Canvas are aimed for **Vanilla compatibility first** and performance **second.**
-- ### Faster updates
-  - While Canvas is a fork of Folia, Canvas upstreams from Paper, meaning we can update the region threading patch on
-    our own without having to rely on Folia for an update first. This allows us to even update to newer Minecraft
-    versions before Folia even starts updating
-- ### Spark region profiling
-  - Canvas includes a modified version of the Spark profiler allowing you to profile specific regions rather than the
-    whole server with Spark, replacing the Folia profiler provided in LeafPile.
-- ### Knowledgeable team
-  - Our development team is comprised of skilled developers, dedicating hundreds of hours of our personal time and
-    effort working on Canvas and other projects under our organization
+Folia and Canvas run one region on one thread. When players and mobs gather in one place, that region is limited to one
+core. Quartz splits the entity ticking of such a region by chunk and works on chunks that do not touch each other at the
+same time.
 
-## What does Canvas upstream from?
+Extra threads are only used when they are needed. A tick has 50 ms, and a region stays on one thread unless its entities
+would take more than about 10 ms. Light regions therefore cost almost no extra processor time.
 
-Canvas is a bit of an odd fork in the sense of where we upstream from. Yes, technically we are a Folia fork, given our
-patches are infact based on Folia. However, we bundle the Folia patches in our own repository, allowing us to upstream
-from **Paper**, making us sort of a mix of a Folia fork and a Paper fork. We are unsure which one we technically would
-classify as, so we just call ourselves a Folia fork since that's just easier to understand.
+## Measurements
 
----
+### Compared with Folia and Canvas
 
-## Getting Started
+Same machine and settings for all three: Ryzen 7 5800X, Windows 11, Java 25, 4 GB heap with ZGC, the server limited to
+12 logical processors, activation range off, simulation distance 10. Folia 26.2 build 7, the Canvas 26.2 commit Quartz is
+based on, and this release with default settings. Median of 3 runs each, in alternating order. Time of one tick per
+region, in milliseconds (lower is better).
 
-### Downloading & Running
+| Scene (one region each) | Folia | Canvas | Quartz |
+|---|---|---|---|
+| 2500 farm animals and husks, spread out | 17.5 | 16.7 | **7.7** |
+| 500 cows in a 15×15 box | 5.6 | 5.6 | **3.6** |
+| 600 villagers in 16 houses with job sites | 28.6 | 22.2 | **6.2** |
+| 300 shulkers in a 15×15 box | 2.0 | 1.9 | **1.2** |
+| 16 players and 700 mobs | 10.4 | 10.3 | **9.1** |
+| Nothing but loaded chunks | **0.08** | 0.12 | 0.12 |
 
-1. Download the latest server JAR from the **Downloads** page on [canvasmc.io](https://canvasmc.io/downloads/canvas).  
-2. Launch using Java (Java 25+ required) with your preferred arguments and configuration.
+| Whole server, all scenes at once | Folia | Canvas | Quartz |
+|---|---|---|---|
+| Processor use (100% is one core) | 117% | 131% | **102%** |
+| Memory of the process | **4.3 GB** | 4.4 GB | 4.4 GB |
+| Start-up time | **7.2 s** | 7.5 s | 7.5 s |
 
-### Building from Source
+These are artificial scenes built to be heavy: many mobs in little space. A real server does many other things, and
+**expect a much smaller gain there**. The players in this test are simple bots, without plugins.
 
-**Requirements:**
 
-- Java 25
-- Git (configured with name/email)
+### Parallel ticking on and off
 
-**Common build commands:**
+Ryzen 7 5800X (8 cores), Windows 11, Java 25, 4 GB heap with ZGC. Time of one tick, and processor use of the server
+(100% is one core). Mobs are cows, sheep, pigs, husks and chickens on flat ground, no players and no plugins.
 
-```bash
-./gradlew applyAllPatches # Applies all patches to construct the Canvas source
-./gradlew createPaperclipJar # Creates the paperclip jar
-./gradlew runDevServer # Starts a development server locally
+| Scene | Off | On |
+|---|---|---|
+| 8 regions with 3000 mobs each | 17.7 ms, 109% | 9.8 ms, 205% |
+| 1 region with 8000 mobs | 40.4 ms, 87% | 12.7 ms, 110% |
+| 16 regions with 350 mobs each | 2.4 ms, 80% | 2.3 ms, 83% |
+
+Your numbers will differ. Plugins that listen to frequent events reduce the gain, because events are still called one at
+a time.
+
+## Running
+
+1. Install Java 25 and put the jar from [Releases](../../releases) into a new folder.
+2. `java -Xms4G -Xmx4G --add-modules=jdk.incubator.vector -jar quartz-26.2.jar --nogui`
+3. Accept the EULA in `eula.txt` and start again. Use plugins that support Folia.
+
+## Settings
+
+Operators (permission `quartz.command`):
+
+| Command | Effect |
+|---|---|
+| `/quartz` | Lists which features are on and off |
+| `/quartz toggle <feature> <true\|false>` | Switches a feature |
+| `/quartz save` / `/quartz reload` | Writes or reads `config/quartz.properties` |
+
+| Feature | What it affects |
+|---|---|
+| `chunk`, `anychunk` | Looking up loaded chunks (`anychunk` needs `chunk`) |
+| `packetcache`, `lookahead` | Reusing chunk packet data, loading order in the direction of movement |
+| `tracker`, `slices` | Entity tracking, skipping empty entity sections |
+| `spatial`, `nearest` | Searching entities, finding the nearest player |
+| `spawn`, `spawnermobs` | Natural spawning |
+| `poi`, `goal` | Villager job sites and similar, mobs searching for blocks |
+| `shulker`, `bullet`, `blockcol`, `hardcol` | Shulkers and hard collisions |
+| `push`, `collide`, `inside`, `climb`, `fluid`, `biome` | Entity movement and surroundings |
+| `parallel` | Ticking one region on several threads |
+
+| Java option | Effect |
+|---|---|
+| `-Dquartz.parallel=false` | Turns parallel ticking off completely |
+| `-Dquartz.parallel.threads=N` | Helper threads. Default: half of the logical processors, at most 7 |
+| `-Dquartz.parallel.targetMs=10` | Entity time per region above which helpers are used. `0` always uses them |
+
+## Differences to know about
+
+- Entities of a region are ticked in a different order. None are skipped or ticked less often.
+- While something reaches far (changing blocks, adding or removing mobs, teleporting, hurting players, calling plugin
+  events) the other threads wait.
+- Players, the ender dragon, the wither, TNT and entities with custom AI from plugins are ticked on one thread.
+- Mobs packed into one or two chunks cannot be split, so they get no faster.
+- Quartz does not send statistics to bStats.
+
+## Building
+
+JDK 25 and Git (with a name and email configured) are needed. On Windows use `.\gradlew.bat`.
+
+```sh
+./gradlew applyAllPatches
+./gradlew createPaperclipJar
 ```
 
-## Documentation & Resources
+The jar is written to `canvas-server/build/libs/`. The Quartz changes are in
+`canvas-server/minecraft-patches/features/0004-*.patch`.
 
-* **Official Documentation**: [https://docs.canvasmc.io](https://docs.canvasmc.io)
-* **Community & Support**: Join the Canvas [Discord](https://canvasmc.io/discord)
-* **Issue Tracker / Contributing**: Use this GitHub repo for reporting bugs, proposing features, and submitting
-                                    pull requests
+## License and credits
 
----
-
-## Contributing
-
-We welcome many forms of contributions:
-
-* Code (bug fixes, features)
-* Documentation improvements
-* Testing & bug reporting
-* Community help & support
-* Donations to help support the developers
-
-See the [Canvas Contributing Guide](https://docs.canvasmc.io/canvas/developers/contributing/canvas/) for more detail.
-
----
-
-## Compatibility & Notes
-
-* Canvas is a fork of **Folia** and is *not* a drop-in replacement for Purpur, Paper, or other non-Folia forks. It's
-  intended primarily for environments already using Folia or Folia-based forks. If you need help migrating from Folia or
-  from other non-Folia forks, please reach out in our discord and we will be happy to help
-* The project adheres strictly to Folia’s threading and safety rules and does *not* permit bypassing them. While yes,
-  this is the bare minimum, we say this as to showcase our intent for wanting to try not to permit potentially unsafe
-  actions being executed in the server, say via a plugin not marked as supporting Folia for example. If you require
-  this for your own use, you are advised to please search for another fork of Folia or fork the repository yourself and
-  make the necessary changes you require
-
----
-
-## Licenses and Acknowledgements
-
-Canvas' license inherits from its upstream project sources. As such, Canvas is licensed under [GNU General Public
-License V3](https://github.com/CraftCanvasMC/Canvas/blob/main/LICENSE) along with the patches authored by the CanvasMC
-team unless stated otherwise within the patch itself.
-
-Canvas incorporates patches inspired by or derived from other Minecraft projects (e.g. **Lithium**, **Leaf**,
-**Luminol**, etc) alongside our own patch sets. Canvas includes a full set of licenses from these sources available in
-the `/canvas-server/src/main/resources/META-INF/licenses/` directory of our repository.
-
-Canvas is also dedicated to trying to showcase our contributors in our software. From a "Contributor" role on our
-Discord to being mentioned by name inside our own software in our version command, we at CanvasMC are always trying to
-make an effort to showcase our community and contributors since frankly, Canvas would not be what it is without them.
-
----
-
-## Donating
-
-You can donate to support Canvas' work by donating [here](https://ko-fi.com/dueris)
+GPL-3.0, like Canvas. See [LICENSE](LICENSE) and the licenses in `canvas-server/src/main/resources/META-INF/licenses/`.
+Quartz stands on the work of the Canvas, Folia, Paper, Purpur and Leaf projects. It is not affiliated with any of them,
+nor with Mojang or Microsoft.

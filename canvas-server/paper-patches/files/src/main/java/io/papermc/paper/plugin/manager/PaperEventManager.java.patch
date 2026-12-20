@@ -1,6 +1,6 @@
 --- a/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
 +++ b/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
-@@ -36,14 +_,17 @@
+@@ -36,14 +_,18 @@
  
      // SimplePluginManager
      public void callEvent(@NotNull Event event) {
@@ -18,6 +18,7 @@
 -        HandlerList handlers = event.getHandlers();
 -        RegisteredListener[] listeners = handlers.getRegisteredListeners();
 +        // Canvas - skip event if no listeners
++        if (!event.isAsynchronous()) ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("event"); // Quartz - plugins never run at the same time for one region
  
          for (RegisteredListener registration : listeners) {
              if (!registration.getPlugin().isEnabled()) {

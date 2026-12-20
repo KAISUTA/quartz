@@ -125,7 +125,7 @@ public class GlobalConfiguration extends Part {
                             case EXPERIMENTAL ->
                                 broadcast("Running a beta build, there may be bugs, proceed with caution!", WARN);
                             case LOCAL ->
-                                broadcast("You are running a development version of Canvas, which may not be production-ready, be very careful!", WARN);
+                                broadcast("You are running Quartz, an unofficial fork of Canvas. Report problems to https://github.com/KAISUTA/quartz/issues", WARN);
                         }
                     }));
                 }
@@ -152,10 +152,10 @@ public class GlobalConfiguration extends Part {
                 ).endLine()
                 .blank()
                 .wordWrap(
-                    "If you have questions about certain configuration options please reach out in our discord. As a",
+                    "Quartz is an unofficial fork of Canvas. Please do not ask the Canvas team for support with it. As a",
                     "general rule, if you don't know what a certain option does, DO NOT TOUCH IT."
                 ).endLine()
-                .literal("https://canvasmc.io/discord")
+                .literal("https://github.com/KAISUTA/quartz")
                 .compile(60)
         );
     }

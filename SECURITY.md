@@ -1,18 +1,8 @@
-# Security Policy
+# Security
 
-## Supported Versions
+Please do not open a public issue for something that lets players crash a server, duplicate items or gain permissions.
+Use **Security → Report a vulnerability** on this repository instead. The report is only visible to the maintainer.
 
-Please view our [LTS policy](https://docs.canvasmc.io/canvas/lts/)
+If the problem also exists in Canvas, Folia or Paper without the Quartz patches, report it to that project.
 
-## Reporting a Vulnerability
-
-For bugs like behavior oddities and crashes and server errors, please use the issue tracker. Reporting things
-privately in our discord is only for severe vulnerabilities like force-op exploits and mass duplication bugs, etc.
-
-To report a vulnerability, please open a post in our [discord server](https://discord.gg/uM7eC7rBrW) in the
-[#bug-support forum](https://discord.com/channels/1168986665038127205/1511222824511995994) requesting to
-speak privately about an exploit or vulnerability you discovered. Please do **not** describe this exploit in your
-post and provide as little information as possible publicly. By doing that, the exploit has less chance of
-getting found by others who will abuse this exploit in other production servers. Once in contact privately with
-one of our staff, please provide us with as much information you can about the exploit and we will try and
-prioritize a patch ASAP and will do so as discretely as possible.
+Only the latest release of Quartz gets fixes.

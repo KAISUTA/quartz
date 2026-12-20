@@ -117,9 +117,9 @@ public class WorldConfig extends Part {
                 ).endLine()
                 .blank()
                 .wordWrap(
-                    "If you have questions about certain configuration options please reach out in our discord"
+                    "Quartz is an unofficial fork of Canvas. Please do not ask the Canvas team for support with it"
                 ).endLine()
-                .literal("https://canvasmc.io/discord")
+                .literal("https://github.com/KAISUTA/quartz")
                 .compile(60)
         );
 
