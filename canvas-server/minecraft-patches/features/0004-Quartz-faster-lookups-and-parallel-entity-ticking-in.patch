@@ -405,7 +405,7 @@ index b6c99d7a84263e5239946296d8e803a0e5e36b55..0e42ea72aca2e581526f37f3ac75fa60
 +                final int fromZ = ((ChunkSystemEntity)entity).moonrise$getSectionZ();
 +                if (pos.getX() >> 4 != fromX || pos.getZ() >> 4 != fromZ
 +                    || Mth.clamp(pos.getY() >> 4, WorldUtil.getMinSection(EntityLookup.this.world), WorldUtil.getMaxSection(EntityLookup.this.world)) != ((ChunkSystemEntity)entity).moonrise$getSectionY()) {
-+                    if (QuartzParallel.beginMove(fromX, fromZ, pos.getX() >> 4, pos.getZ() >> 4)) {
++                    if (QuartzParallel.beginMove(entity, fromX, fromZ, pos.getX() >> 4, pos.getZ() >> 4)) { // Quartz fix (review P2) - pass the entity
 +                        try {
 +                            this.quartz$move();
 +                        } finally {
@@ -2730,10 +2730,10 @@ index 0000000000000000000000000000000000000000..928d7a70b73d55a527e5b98a93d4308a
 +
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a317d62cb3365548b01a145d8749c5c7d2e82a97
+index 0000000000000000000000000000000000000000..a216317d13d20f080eb0e443d6386d2dfc0bdb71
 --- /dev/null
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
-@@ -0,0 +1,1115 @@
+@@ -0,0 +1,1117 @@
 +package ca.spottedleaf.moonrise.patches.chunk_system.level.entity;
 +
 +import com.mojang.logging.LogUtils;
@@ -3280,16 +3280,18 @@ index 0000000000000000000000000000000000000000..a317d62cb3365548b01a145d8749c5c7
 +    }
 +
 +    /** An entity changes its section: both entity lists are modified. Returns true if {@link #endMove} has to be called. */
-+    static boolean beginMove(final int fromX, final int fromZ, final int toX, final int toZ) {
-+        return active != 0 && beginMove0(fromX, fromZ, toX, toZ);
++    static boolean beginMove(final Entity entity, final int fromX, final int fromZ, final int toX, final int toZ) {
++        return active != 0 && beginMove0(entity, fromX, fromZ, toX, toZ);
 +    }
 +
-+    private static boolean beginMove0(final int fromX, final int fromZ, final int toX, final int toZ) {
++    private static boolean beginMove0(final Entity entity, final int fromX, final int fromZ, final int toX, final int toZ) {
 +        final Worker worker = current();
 +        if (worker == null || worker.state == IDLE || worker.run.owner.get() == worker) {
 +            return false;
 +        }
-+        if (Math.max(Math.abs(toX - worker.cellX), Math.abs(toZ - worker.cellZ)) > 1) {
++        // Quartz fix (review P2) - a position set directly (snapTo, teleports) is not limited like a move by velocity,
++        // and the next chunk may already belong to another running cell: decide by where the entity is now.
++        if (!owns(entity) || Math.max(Math.abs(toX - worker.cellX), Math.abs(toZ - worker.cellZ)) > 1) {
 +            exclusive0("farMove"); // whatever it does next happens in the area of another cell
 +            return false;
 +        }
