@@ -559,10 +559,10 @@ index 0000000000000000000000000000000000000000..a95c9d71b5cb6c46d9792c11d1098b96
 +}
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzEngine.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzEngine.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..12bb3b25d99b16db233d6a754bb52ac15aabf72b
+index 0000000000000000000000000000000000000000..a97c31015aad10fc99d0492560184fc81a6c777e
 --- /dev/null
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzEngine.java
-@@ -0,0 +1,2141 @@
+@@ -0,0 +1,2152 @@
 +package ca.spottedleaf.moonrise.patches.chunk_system.level.entity;
 +
 +import ca.spottedleaf.concurrentutil.map.concurrent.longs.ConcurrentChainedLong2ReferenceHashTable;
@@ -2694,6 +2694,17 @@ index 0000000000000000000000000000000000000000..12bb3b25d99b16db233d6a754bb52ac1
 +        Arrays.fill(s.npVal, null);
 +    }
 +
++    /**
++     * Quartz fix (review M3) - called once the entities of a region are done. lastRwd is only a shortcut for the
++     * lookup below; holding it kept a RegionizedWorldData that was merged or split (its chunks, entities, players and
++     * connections, after a world unload the ServerLevel too) and its REGION_BC_MAP entry alive.
++     */
++    public static void endEntityTick() {
++        final ScanState s = scanStateForCurrentThread();
++        s.lastRwd = null;
++        s.lastBcCache = null;
++    }
++
 +    // ---------------- helpers
 +
 +    private static RuntimeException rethrow(Throwable t) {
@@ -2706,10 +2717,10 @@ index 0000000000000000000000000000000000000000..12bb3b25d99b16db233d6a754bb52ac1
 +
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..d92f82961994cdb02b0d0d22eaa6aec59f2fcf52
+index 0000000000000000000000000000000000000000..a4f943b414563ea6f3548de145bc46a87cc66a3e
 --- /dev/null
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
-@@ -0,0 +1,1033 @@
+@@ -0,0 +1,1041 @@
 +package ca.spottedleaf.moonrise.patches.chunk_system.level.entity;
 +
 +import com.mojang.logging.LogUtils;
@@ -3560,6 +3571,14 @@ index 0000000000000000000000000000000000000000..d92f82961994cdb02b0d0d22eaa6aec5
 +     * Ticks all entities of the region. {@code body} does the same as it would in a plain loop.
 +     */
 +    public static void tickEntities(final ServerLevel level, final RegionizedWorldData data, final Consumer<Entity> body) {
++        try {
++            tickEntities0(level, data, body);
++        } finally {
++            QuartzEngine.endEntityTick(); // Quartz fix (review M3)
++        }
++    }
++
++    private static void tickEntities0(final ServerLevel level, final RegionizedWorldData data, final Consumer<Entity> body) {
 +        final RegionState state = data.quartz$parallel;
 +        if (!enabled || HELPERS == 0 || data.quartz$tickingEntityCount() < 32
 +            || !(Thread.currentThread() instanceof TickRegionScheduler.TickThreadRunner) || TickRegionScheduler.getCurrentRegion() == null) {
