@@ -559,10 +559,10 @@ index 0000000000000000000000000000000000000000..a95c9d71b5cb6c46d9792c11d1098b96
 +}
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzEngine.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzEngine.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..95c0a5e5c118692a019bacf3deaf43ddb347c139
+index 0000000000000000000000000000000000000000..12bb3b25d99b16db233d6a754bb52ac15aabf72b
 --- /dev/null
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzEngine.java
-@@ -0,0 +1,2131 @@
+@@ -0,0 +1,2141 @@
 +package ca.spottedleaf.moonrise.patches.chunk_system.level.entity;
 +
 +import ca.spottedleaf.concurrentutil.map.concurrent.longs.ConcurrentChainedLong2ReferenceHashTable;
@@ -2684,6 +2684,16 @@ index 0000000000000000000000000000000000000000..95c0a5e5c118692a019bacf3deaf43dd
 +        return actual;
 +    }
 +
++    /**
++     * Quartz fix (review M2) - the cache above is only valid for one pass. Without this the slots kept the
++     * NearbyPlayers of a region that was merged or split, and every TrackedChunk it held, until overwritten.
++     */
++    public static void endTrackerTick() {
++        final ScanState s = scanStateForCurrentThread();
++        Arrays.fill(s.npOwner, null);
++        Arrays.fill(s.npVal, null);
++    }
++
 +    // ---------------- helpers
 +
 +    private static RuntimeException rethrow(Throwable t) {
@@ -2696,10 +2706,10 @@ index 0000000000000000000000000000000000000000..95c0a5e5c118692a019bacf3deaf43dd
 +
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a3814a81ff272a703680898e5b2886fc7536e094
+index 0000000000000000000000000000000000000000..d92f82961994cdb02b0d0d22eaa6aec59f2fcf52
 --- /dev/null
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
-@@ -0,0 +1,1032 @@
+@@ -0,0 +1,1033 @@
 +package ca.spottedleaf.moonrise.patches.chunk_system.level.entity;
 +
 +import com.mojang.logging.LogUtils;
@@ -3378,6 +3388,7 @@ index 0000000000000000000000000000000000000000..a3814a81ff272a703680898e5b2886fc
 +                thread.quartz$worker = null;
 +                this.busy.add(busyTime);
 +                this.waited.add(worker.waited);
++                QuartzEngine.endTrackerTick(); // Quartz fix (review M2) - pairs with beginTrackerTick above, helpers have no other place
 +            }
 +        }
 +
@@ -4471,7 +4482,7 @@ index dd420759b64ef9f18008e86816e37ebf94086b76..6ee7f01a6867118b169bfe0e77260bc9
      private void newTrackerTick() {
          // Folia start - region threading
          final io.papermc.paper.threadedregions.RegionizedWorldData worldData = this.level.getCurrentWorldData();
-@@ -1067,17 +1088,23 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1067,21 +1088,28 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
          worldData.iteratingTrackerEntities = true;
          // Folia end - region threading
          try {
@@ -4497,6 +4508,11 @@ index dd420759b64ef9f18008e86816e37ebf94086b76..6ee7f01a6867118b169bfe0e77260bc9
                      tracker.serverEntity.sendChanges();
                  }
              }
+         } finally {
+             worldData.iteratingTrackerEntities = false; // Folia - region threading
++            ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzEngine.endTrackerTick(); // Quartz fix (review M2)
+         }
+     }
 diff --git a/net/minecraft/server/level/ServerChunkCache.java b/net/minecraft/server/level/ServerChunkCache.java
 index d451d6bb3352e7c9b3b22ce3600e49687296aa1d..a6b6eec1d95717020a0e0a2e953a07363ce038cc 100644
 --- a/net/minecraft/server/level/ServerChunkCache.java
