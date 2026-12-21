@@ -559,10 +559,10 @@ index 0000000000000000000000000000000000000000..a95c9d71b5cb6c46d9792c11d1098b96
 +}
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzEngine.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzEngine.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a97c31015aad10fc99d0492560184fc81a6c777e
+index 0000000000000000000000000000000000000000..928d7a70b73d55a527e5b98a93d4308af9a0f2bf
 --- /dev/null
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzEngine.java
-@@ -0,0 +1,2152 @@
+@@ -0,0 +1,2165 @@
 +package ca.spottedleaf.moonrise.patches.chunk_system.level.entity;
 +
 +import ca.spottedleaf.concurrentutil.map.concurrent.longs.ConcurrentChainedLong2ReferenceHashTable;
@@ -2692,6 +2692,7 @@ index 0000000000000000000000000000000000000000..a97c31015aad10fc99d0492560184fc8
 +        final ScanState s = scanStateForCurrentThread();
 +        Arrays.fill(s.npOwner, null);
 +        Arrays.fill(s.npVal, null);
++        clearChunkCache(); // Quartz fix (review M4)
 +    }
 +
 +    /**
@@ -2703,6 +2704,18 @@ index 0000000000000000000000000000000000000000..a97c31015aad10fc99d0492560184fc8
 +        final ScanState s = scanStateForCurrentThread();
 +        s.lastRwd = null;
 +        s.lastBcCache = null;
++        clearChunkCache(); // Quartz fix (review M4)
++    }
++
++    /**
++     * Quartz fix (review M4) - a slot is only reset when the same slot is read again, so slots that are never read
++     * again kept unloaded chunks (and through them their ServerLevel) and the chunk table of their world. Turning the
++     * chunk cache off kept every slot. The epoch check already keeps stale entries from being returned.
++     */
++    private static void clearChunkCache() {
++        final ChunkCache c = chunkCacheForCurrentThread();
++        Arrays.fill(c.tables, null);
++        Arrays.fill(c.vals, null);
 +    }
 +
 +    // ---------------- helpers
