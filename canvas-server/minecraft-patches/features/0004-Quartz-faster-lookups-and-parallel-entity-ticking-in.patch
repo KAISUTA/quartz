@@ -6350,7 +6350,15 @@ diff --git a/net/minecraft/world/entity/npc/villager/Villager.java b/net/minecra
 index d4cd6ee5a9f8dac00eb8b3ddad8b708cac472d59..fe88dafafaab9a4f626c4d99d436bb43160d8dc5 100644
 --- a/net/minecraft/world/entity/npc/villager/Villager.java
 +++ b/net/minecraft/world/entity/npc/villager/Villager.java
-@@ -899,6 +899,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+@@ -612,6 +612,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+ 
+     @Override
+     public void die(final DamageSource source) {
++        ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.exclusive("die"); // Quartz fix (review P3) - the witnesses are told before LivingEntity.die goes exclusive
+         if (org.spigotmc.SpigotConfig.logVillagerDeaths) LOGGER.info("Villager {} died, message: '{}'", this, source.getLocalizedDeathMessage(this).getString()); // Spigot
+         Entity murderer = source.getEntity();
+         if (murderer != null) {
+@@ -899,6 +900,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
  
      public void spawnGolemIfNeeded(final ServerLevel level, final long timestamp, final int villagersNeededToAgree) {
          if (this.wantsToSpawnGolem(timestamp)) {
