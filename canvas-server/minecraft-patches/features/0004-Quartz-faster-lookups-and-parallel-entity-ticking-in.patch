@@ -2730,10 +2730,10 @@ index 0000000000000000000000000000000000000000..928d7a70b73d55a527e5b98a93d4308a
 +
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a4f943b414563ea6f3548de145bc46a87cc66a3e
+index 0000000000000000000000000000000000000000..a317d62cb3365548b01a145d8749c5c7d2e82a97
 --- /dev/null
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
-@@ -0,0 +1,1041 @@
+@@ -0,0 +1,1115 @@
 +package ca.spottedleaf.moonrise.patches.chunk_system.level.entity;
 +
 +import com.mojang.logging.LogUtils;
@@ -2822,7 +2822,12 @@ index 0000000000000000000000000000000000000000..a4f943b414563ea6f3548de145bc46a8
 +    private static final int RUNNING = 1;
 +    private static final int PARKED = 2;
 +
-+    private static final java.util.concurrent.atomic.AtomicBoolean BLOCKED_LOGGED = new java.util.concurrent.atomic.AtomicBoolean();
++    // Quartz fix (review P1) - counted and logged at most once a minute instead of once per start
++    private static final long BLOCKED_LIMIT_NS = Math.max(BLOCKED_NS, Long.getLong("quartz.parallel.blockedLimitMs", 1_000L) * 1_000_000L);
++    private static final long LOCK_WAIT_LOG_NS = 60_000_000_000L;
++    private static final java.util.concurrent.atomic.AtomicLong LOCK_WAIT_LOGGED = new java.util.concurrent.atomic.AtomicLong();
++    private static final LongAdder LOCK_WAITS_OURS = new LongAdder();
++    private static final LongAdder LOCK_WAITS_TIMEOUT = new LongAdder();
 +
 +    private QuartzParallel() {}
 +
@@ -3069,19 +3074,88 @@ index 0000000000000000000000000000000000000000..a4f943b414563ea6f3548de145bc46a8
 +                    // A short wait for a lock of a third worker is fine, that one ends without our help.
 +                    final Thread.State state = other.thread.getState();
 +                    stuck = state == Thread.State.BLOCKED || state == Thread.State.WAITING ? stuck + 1 : 0;
-+                    if (stuck >= 16 && System.nanoTime() - since > BLOCKED_NS) {
-+                        // Waits for a lock held by us, it can not move before we are done with that lock.
-+                        if (BLOCKED_LOGGED.compareAndSet(false, true)) {
-+                            final IllegalStateException trace = new IllegalStateException("Quartz helper waits for a lock");
-+                            trace.setStackTrace(other.thread.getStackTrace());
-+                            LOGGER.warn("Region helper is blocked by a lock of the exclusive worker, continuing", trace);
++                    // Quartz fix (review P1) start - only go on when the lock it waits for can not be let go before we are done
++                    if (stuck >= 16) {
++                        final long stuckNs = System.nanoTime() - since;
++                        if (stuckNs > BLOCKED_NS && waitsForUs(self, other, guard)) {
++                            LOCK_WAITS_OURS.increment();
++                            logLockWait(other, "Region helper is blocked by a lock of the exclusive worker, continuing", false);
++                            break;
 +                        }
-+                        break;
++                        if (stuckNs > BLOCKED_LIMIT_NS) {
++                            // Last resort against a wait that needs this thread in a way no lock shows (a future, a queue).
++                            LOCK_WAITS_TIMEOUT.increment();
++                            logLockWait(other, "Region helper is blocked for " + (stuckNs / 1_000_000L) + " ms by something else, continuing without it", true);
++                            break;
++                        }
 +                    }
++                    // Quartz fix (review P1) end
 +                }
 +            }
 +        }
 +    }
++
++    // Quartz fix (review P1) start
++    /**
++     * True if {@code other} waits for a lock that {@code self} holds, or that a worker of the same run holds which is
++     * itself held back by our guard. In both cases {@code other} can not move before {@code self} is done.
++     */
++    private static boolean waitsForUs(final Worker self, final Worker other, final Guard guard) {
++        final java.lang.management.ThreadMXBean threads = java.lang.management.ManagementFactory.getThreadMXBean();
++        final long selfId = self.thread.threadId();
++        long id = other.thread.threadId();
++        for (int hop = 0; hop < 4; ++hop) {
++            final java.lang.management.ThreadInfo info = threads.getThreadInfo(id);
++            if (info == null) {
++                return false;
++            }
++            final long ownerId = info.getLockOwnerId();
++            if (ownerId == -1L) {
++                return false;
++            }
++            if (ownerId == selfId) {
++                return true;
++            }
++            final Worker owner = workerOf(self.run, ownerId);
++            if (owner != null && owner.state != RUNNING && guard.conflicts(owner)) {
++                return true;
++            }
++            id = ownerId;
++        }
++        return false;
++    }
++
++    private static Worker workerOf(final Run run, final long threadId) {
++        for (int i = 0; i < MAX_SLOTS; ++i) {
++            final Worker worker = run.workers.get(i);
++            if (worker != null && worker.thread.threadId() == threadId) {
++                return worker;
++            }
++        }
++        return null;
++    }
++
++    private static void logLockWait(final Worker other, final String message, final boolean error) {
++        final long now = System.nanoTime();
++        final long last = LOCK_WAIT_LOGGED.get();
++        if (last != 0L && now - last < LOCK_WAIT_LOG_NS || !LOCK_WAIT_LOGGED.compareAndSet(last, now)) {
++            return;
++        }
++        final IllegalStateException trace = new IllegalStateException("Quartz helper waits for a lock");
++        trace.setStackTrace(other.thread.getStackTrace());
++        final String counts = " (so far: " + LOCK_WAITS_OURS.sum() + " for our lock, " + LOCK_WAITS_TIMEOUT.sum() + " after the time limit)";
++        if (error) {
++            LOGGER.error(message + counts, trace);
++        } else {
++            LOGGER.warn(message + counts, trace);
++        }
++    }
++
++    /** How often a worker went on while another one was still waiting, for /quartz. */
++    public static String lockWaitSummary() {
++        return LOCK_WAITS_OURS.sum() + " for our lock, " + LOCK_WAITS_TIMEOUT.sum() + " after " + (BLOCKED_LIMIT_NS / 1_000_000L) + " ms";
++    }
++    // Quartz fix (review P1) end
 +
 +    private static void release(final Worker worker) {
 +        final Run run = worker.run;
@@ -3944,10 +4018,10 @@ index 47f1d62d868ddddcf5aab05d82db48a44e14a3ac..f499b93caa15132ede7cc7499fd8df0d
                                                  .action(DialogAction.staticAction(ClickEvent.callback(GO_BACK_ACTION)))
 diff --git a/io/canvasmc/canvas/commands/QuartzCommand.java b/io/canvasmc/canvas/commands/QuartzCommand.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..6ee7b36095f7ae1e737aa65256c64d07681d44de
+index 0000000000000000000000000000000000000000..898f3820d07b8395c79d2c88f825799d725d249c
 --- /dev/null
 +++ b/io/canvasmc/canvas/commands/QuartzCommand.java
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,77 @@
 +package io.canvasmc.canvas.commands;
 +
 +import com.mojang.brigadier.CommandDispatcher;
@@ -4021,6 +4095,7 @@ index 0000000000000000000000000000000000000000..6ee7b36095f7ae1e737aa65256c64d07
 +                say(source, (enabled ? "on: " : "off: ") + names);
 +            }
 +        }
++        say(source, "parallel: went on past a waiting helper " + ca.spottedleaf.moonrise.patches.chunk_system.level.entity.QuartzParallel.lockWaitSummary()); // Quartz fix (review P1)
 +        return 1;
 +    }
 +}
