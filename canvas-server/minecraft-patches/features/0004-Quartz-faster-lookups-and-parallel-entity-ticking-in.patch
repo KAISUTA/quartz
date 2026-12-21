@@ -35,16 +35,19 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
          this.entitiesByClass = new Reference2ObjectOpenHashMap<>();
          this.entitiesByType = new Reference2ObjectOpenHashMap<>();
  
-@@ -289,7 +291,7 @@ public final class ChunkEntitySlices {
+@@ -289,7 +291,10 @@ public final class ChunkEntitySlices {
          if (byType != null) {
              byType.addEntity(entity, sectionIndex);
          } else {
 -            this.entitiesByType.put(entity.getType(), byType = new EntityCollectionBySection(this));
-+            this.entitiesByType.put(entity.getType(), byType = new EntityCollectionBySection(this, this.allEntities, other -> other.getType() == entity.getType()));
++            // Quartz start - keep only the type in the filter, a captured entity stayed reachable after it was removed
++            final EntityType<?> quartz$type = entity.getType();
++            this.entitiesByType.put(quartz$type, byType = new EntityCollectionBySection(this, this.allEntities, other -> other.getType() == quartz$type));
++            // Quartz end
              byType.addEntity(entity, sectionIndex);
          }
  
-@@ -330,17 +332,20 @@ public final class ChunkEntitySlices {
+@@ -330,17 +335,20 @@ public final class ChunkEntitySlices {
      }
  
      public void getEntities(final Entity except, final AABB box, final List<Entity> into, final Predicate<? super Entity> predicate) {
@@ -65,7 +68,7 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
          final EntityCollectionBySection byType = this.entitiesByType.get(type);
  
          if (byType != null) {
-@@ -350,6 +355,7 @@ public final class ChunkEntitySlices {
+@@ -350,6 +358,7 @@ public final class ChunkEntitySlices {
  
      public <T extends Entity> boolean getEntities(final EntityType<?> type, final AABB box, final List<? super T> into,
                                                    final Predicate<? super T> predicate, final int maxCount) {
@@ -73,7 +76,7 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
          final EntityCollectionBySection byType = this.entitiesByType.get(type);
  
          if (byType != null) {
-@@ -359,8 +365,20 @@ public final class ChunkEntitySlices {
+@@ -359,8 +368,20 @@ public final class ChunkEntitySlices {
          return false;
      }
  
@@ -95,7 +98,7 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
  
          for (int sectionIndex = 0; sectionIndex < this.allEntities.entitiesBySection.length; ++sectionIndex) {
              final BasicEntityList<Entity> sectionEntities = this.allEntities.entitiesBySection[sectionIndex];
-@@ -384,40 +402,51 @@ public final class ChunkEntitySlices {
+@@ -384,40 +405,51 @@ public final class ChunkEntitySlices {
  
      public <T extends Entity> void getEntities(final Class<? extends T> clazz, final Entity except, final AABB box, final List<? super T> into,
                                                 final Predicate<? super T> predicate) {
@@ -152,7 +155,7 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
          }
  
          public boolean isEmpty() {
-@@ -444,10 +473,24 @@ public final class ChunkEntitySlices {
+@@ -444,10 +476,24 @@ public final class ChunkEntitySlices {
              } else {
                  this.storage[idx] = entity;
              }
@@ -177,7 +180,7 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
  
              for (int i = 0, len = Math.min(this.storage.length, this.size); i < len; ++i) {
                  if (storage[i] == entity) {
-@@ -471,6 +514,16 @@ public final class ChunkEntitySlices {
+@@ -471,6 +517,16 @@ public final class ChunkEntitySlices {
              }
  
              storage[size] = null;
@@ -194,7 +197,7 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
  
              return true;
          }
-@@ -480,14 +533,21 @@ public final class ChunkEntitySlices {
+@@ -480,14 +536,21 @@ public final class ChunkEntitySlices {
          }
      }
  
@@ -221,7 +224,7 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
  
              final int sectionCount = slices.maxSection - slices.minSection + 1;
  
-@@ -502,7 +562,10 @@ public final class ChunkEntitySlices {
+@@ -502,7 +565,10 @@ public final class ChunkEntitySlices {
              }
  
              if (list == null) {
@@ -233,7 +236,7 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
              }
  
              list.add(entity);
-@@ -527,6 +590,15 @@ public final class ChunkEntitySlices {
+@@ -527,6 +593,15 @@ public final class ChunkEntitySlices {
              if (this.count == 0) {
                  return;
              }
@@ -249,7 +252,7 @@ index de239b5da9f2d26893e86f8026f896fe73267c3b..a06f3851cce7440426b97a5bde95c134
  
              final int minSection = this.slices.minSection;
              final int maxSection = this.slices.maxSection;
-@@ -557,7 +629,9 @@ public final class ChunkEntitySlices {
+@@ -557,7 +632,9 @@ public final class ChunkEntitySlices {
                          continue;
                      }
  
