@@ -2730,10 +2730,10 @@ index 0000000000000000000000000000000000000000..928d7a70b73d55a527e5b98a93d4308a
 +
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a216317d13d20f080eb0e443d6386d2dfc0bdb71
+index 0000000000000000000000000000000000000000..7f2bb6a6f3ccd1475bbff11ddccd4943a2476660
 --- /dev/null
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/QuartzParallel.java
-@@ -0,0 +1,1117 @@
+@@ -0,0 +1,1120 @@
 +package ca.spottedleaf.moonrise.patches.chunk_system.level.entity;
 +
 +import com.mojang.logging.LogUtils;
@@ -3222,6 +3222,9 @@ index 0000000000000000000000000000000000000000..a216317d13d20f080eb0e443d6386d2d
 +        final Worker worker = current();
 +        if (worker == null || worker.state == IDLE || worker.run.owner.get() == worker) {
 +            return true;
++        }
++        if (worker.run.cells == null) {
++            return false; // Quartz fix (review P7) - index runs (tracker) have no cell, cellX/cellZ would mean chunk 0, 0
 +        }
 +        final Vec3 pos = entity.position();
 +        final double minX = worker.cellX * 16.0;
